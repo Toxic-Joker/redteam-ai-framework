@@ -605,8 +605,30 @@ function dashboard() {
       await this.checkHealth();
       setInterval(() => this.checkHealth(), 15000);
       await this.loadMissions();
-      setInterval(() => this.loadMissions(), 5000);
+      this.scheduleReconcile();
       this.connectWs();
+    },
+
+    scheduleReconcile() {
+      // Reconciliation poll. When the WebSocket is connected it already
+      // pushes live mission updates, so this only has to be a slow safety
+      // net (catches a change that didn't emit an event); without the
+      // socket it is the sole update path and stays fast. Re-armed on
+      // ws open/close so the cadence follows the connection. This removes
+      // the fixed 5s timer that ran even with the socket up - hundreds of
+      // scheduled requests per hour per open tab (audit perf 5).
+      clearTimeout(this._reconcileTimer);
+      const delay = this.wsConnected ? 60000 : 5000;
+      this._reconcileTimer = setTimeout(async () => {
+        await this.loadMissions();
+        this.scheduleReconcile();
+      }, delay);
+    },
+
+    scheduleWsRefresh() {
+      // Coalesce a burst of broadcasts into a single reload.
+      clearTimeout(this._wsRefreshTimer);
+      this._wsRefreshTimer = setTimeout(() => this.loadMissions(), 400);
     },
 
     tickClock() {
@@ -792,14 +814,15 @@ function dashboard() {
         const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
         const wsKey = this.apiKey ? ('?api_key=' + encodeURIComponent(this.apiKey)) : '';
         this.ws = new WebSocket(`${proto}//${location.host}/ws/missions${wsKey}`);
-        this.ws.onopen = () => { this.wsConnected = true; };
+        this.ws.onopen = () => { this.wsConnected = true; this.scheduleReconcile(); };
         this.ws.onclose = () => {
           this.wsConnected = false;
+          this.scheduleReconcile();
           this.wsReconnectTimer = setTimeout(() => this.connectWs(), 3000);
         };
         this.ws.onerror = () => { this.wsConnected = false; };
         this.ws.onmessage = () => {
-          this.loadMissions();
+          this.scheduleWsRefresh();
         };
       } catch (e) {
         this.wsConnected = false;

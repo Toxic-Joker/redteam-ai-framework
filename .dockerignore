@@ -13,3 +13,12 @@ db/
 docs/
 .pytest_cache/
 pytest.ini
+# Workspace-only directories never copied into the image: keep them out of
+# the build context so they aren't uploaded to the daemon on every build
+# (audit perf 8).
+work/
+reference/
+.impeccable/
+.github/
+*.sqlite3
+*.output

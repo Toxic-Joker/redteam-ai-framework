@@ -35,6 +35,24 @@ class Settings(BaseSettings):
     max_cycles: int = 10
     log_level: str = "INFO"
 
+    # Global admission bound on concurrent running missions in this
+    # process. RAM (not disk) is the real constraint in a real 8 GB
+    # deployment (CLAUDE.md section 3): each mission fans out several
+    # subprocesses whose peaks add up, so a default of 1 keeps an 8 GB
+    # host from running two missions' peaks at once. Raise it on a larger
+    # host. Enforced in api/routes/missions.py before a mission is
+    # persisted as "running".
+    max_concurrent_missions: int = 1
+
+    # Byte ceilings on untrusted external data read into memory, so a
+    # hostile or oversized target can't exhaust host RAM. tool stdout is
+    # drained fully into memory (tools/base.py); a crawled HTTP body is
+    # buffered before parsing (tools/crawler_tool.py). Neither had a cap
+    # before - a timeout bounded duration but not size. Generous defaults:
+    # a normal scan's output is far below these.
+    tool_max_output_bytes: int = 10_000_000  # ~10 MB per tool invocation
+    crawler_max_response_bytes: int = 3_000_000  # ~3 MB per crawled page
+
     # Performance bounds: none of these change what a tool finds, only how
     # long a mission takes to find it (see docs/HISTORY.md, section 18, for
     # the detail behind each decision).

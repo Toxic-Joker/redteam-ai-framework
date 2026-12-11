@@ -76,17 +76,41 @@ class EnumAgent(BaseAgent):
             # section 18). asyncio.gather() preserves result order based
             # on the awaitables' order, not completion order - the
             # processing below stays deterministic.
-            gob_result, ffuf_result, nikto_result, crawl_result, nuclei_result = await asyncio.gather(
+            # return_exceptions=True so that if one tool raises, the other
+            # four are still awaited to completion here instead of being
+            # left running as orphan tasks that could keep hitting the
+            # target and append findings AFTER this phase has completed and
+            # the report has started (audit finding 5). A failed tool is
+            # logged and treated as an empty result; the phase proceeds on
+            # the ones that succeeded.
+            raw_results = await asyncio.gather(
                 self.gobuster.run(target=base_url, cookie=cookie),
                 self.ffuf.run(target=base_url, cookie=cookie),
                 self.nikto.run(target=host, port=port, ssl=is_ssl, cookie=cookie),
                 self.crawler.crawl(base_url, cookie=cookie),
                 self.nuclei.run(target=base_url, cookie=cookie),
+                return_exceptions=True,
             )
-            state.tool_results.append({"agent": self.name, "tool": "gobuster", "result": gob_result.parsed})
-            state.tool_results.append({"agent": self.name, "tool": "ffuf", "result": ffuf_result.parsed})
+            normalized = []
+            for raw, tool_name in zip(raw_results, ("gobuster", "ffuf", "nikto", "crawler", "nuclei")):
+                # CancelledError (mission aborted by the operator) is a
+                # BaseException, not an Exception: re-raise it so the abort
+                # propagates instead of being logged as a tool failure.
+                if isinstance(raw, asyncio.CancelledError):
+                    raise raw
+                if isinstance(raw, BaseException):
+                    state.add_error(self.name, f"Outil {tool_name} a echoue sur {base_url}: {raw}")
+                    normalized.append(None)
+                else:
+                    normalized.append(raw)
+            gob_result, ffuf_result, nikto_result, crawl_result, nuclei_result = normalized
 
-            all_paths = gob_result.parsed.get("paths", []) + ffuf_result.parsed.get("paths", [])
+            gob_parsed = gob_result.parsed if gob_result else {}
+            ffuf_parsed = ffuf_result.parsed if ffuf_result else {}
+            state.tool_results.append({"agent": self.name, "tool": "gobuster", "result": gob_parsed})
+            state.tool_results.append({"agent": self.name, "tool": "ffuf", "result": ffuf_parsed})
+
+            all_paths = gob_parsed.get("paths", []) + ffuf_parsed.get("paths", [])
 
             denied_finding = consolidate_denied_paths(all_paths, discovered_by=self.name)
             if denied_finding:
@@ -113,8 +137,9 @@ class EnumAgent(BaseAgent):
                     )
                 )
 
-            state.tool_results.append({"agent": self.name, "tool": "nikto", "result": nikto_result.parsed})
-            items = nikto_result.parsed.get("items", [])
+            nikto_parsed = nikto_result.parsed if nikto_result else {}
+            state.tool_results.append({"agent": self.name, "tool": "nikto", "result": nikto_parsed})
+            items = nikto_parsed.get("items", [])
             if items:
                 state.add_finding(
                     Finding(
@@ -140,26 +165,28 @@ class EnumAgent(BaseAgent):
             # never the parameters a page actually expects. GET forms are
             # synthesized into a URL with parameters (reusing the same
             # pipeline); POST forms are kept separately for sqlmap --data.
-            state.tool_results.append(
-                {
-                    "agent": self.name,
-                    "tool": "crawler",
-                    "result": {
-                        "pages_visited": len(crawl_result.visited),
-                        "urls_with_params": crawl_result.urls_with_params,
-                        "post_forms": crawl_result.post_forms,
-                    },
-                }
-            )
-            candidate_urls.extend(crawl_result.urls_with_params)
-            post_forms.extend(crawl_result.post_forms)
+            if crawl_result:
+                state.tool_results.append(
+                    {
+                        "agent": self.name,
+                        "tool": "crawler",
+                        "result": {
+                            "pages_visited": len(crawl_result.visited),
+                            "urls_with_params": crawl_result.urls_with_params,
+                            "post_forms": crawl_result.post_forms,
+                        },
+                    }
+                )
+                candidate_urls.extend(crawl_result.urls_with_params)
+                post_forms.extend(crawl_result.post_forms)
 
             # Broad coverage of known patterns (default credentials,
             # exposed panels, common CVEs) via community templates - a
             # complement to the targeted tools, not a replacement for
             # sqlmap.
-            state.tool_results.append({"agent": self.name, "tool": "nuclei", "result": nuclei_result.parsed})
-            for match in nuclei_result.parsed.get("matches", []):
+            nuclei_parsed = nuclei_result.parsed if nuclei_result else {}
+            state.tool_results.append({"agent": self.name, "tool": "nuclei", "result": nuclei_parsed})
+            for match in nuclei_parsed.get("matches", []):
                 severity = NUCLEI_SEVERITY_MAP.get(match.get("severity", "info"), Severity.INFO)
                 state.add_finding(
                     Finding(
@@ -191,7 +218,7 @@ class EnumAgent(BaseAgent):
             ),
             user_prompt=f"Findings collectes cette phase: {[f.title for f in state.findings]}",
         )
-        for suggestion in llm_summary.get("suggested_leads") or []:
+        for suggestion in self._as_list(llm_summary.get("suggested_leads")):
             state.add_lead(
                 Lead(
                     title=str(suggestion)[:200],

@@ -44,6 +44,13 @@ class SqlmapTool(BaseTool):
         # messages ("parameter 'id' is NOT injectable"), which produced a
         # confirmed false CRITICAL in a real deployment (see
         # docs/HISTORY.md, section 6).
-        vulnerable = any("is vulnerable" in line.lower() for line in result.stdout.splitlines())
+        positive = any("is vulnerable" in line.lower() for line in result.stdout.splitlines())
         injection_points = [line.strip() for line in result.stdout.splitlines() if "Parameter:" in line]
+        # A confirmed injection always comes with its "Parameter:" block;
+        # requiring that evidence before reporting vulnerable prevents a
+        # CRITICAL finding built on an empty evidence string if the
+        # positive phrase ever appears without an accompanying injection
+        # point (also keeps a failed run out of scored findings - audit
+        # finding 6).
+        vulnerable = positive and bool(injection_points)
         return {"vulnerable": vulnerable, "injection_points": injection_points}

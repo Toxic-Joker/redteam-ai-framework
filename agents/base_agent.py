@@ -133,8 +133,20 @@ class BaseAgent(ABC):
         parsed = _try_json_object(cleaned)
         return parsed if parsed is not None else {}
 
+    @staticmethod
+    def _as_list(value: Any) -> list:
+        """Coerce an LLM field that is expected to be a list.
+
+        format="json" guarantees valid JSON, not the right shape: the model
+        can return an int for suggested_leads or key_risks, or a string
+        where a list was asked. Iterating that directly breaks the phase
+        (`for x in 5` raises) or silently splits a string into characters.
+        Anything that isn't already a list becomes [] (audit finding 11).
+        """
+        return value if isinstance(value, list) else []
+
     def log_error(self, state: MissionState, message: str) -> None:
-        state.errors.append({"agent": self.name, "message": message})
+        state.add_error(self.name, message)
 
     @abstractmethod
     async def run(self, state: MissionState) -> MissionState:
