@@ -8,6 +8,8 @@ import shutil
 from dataclasses import dataclass, field
 from typing import Any
 
+from core.config import get_settings
+
 
 @dataclass
 class ToolResult:
@@ -69,6 +71,18 @@ class BaseTool(abc.ABC):
             raise
         stdout = stdout_b.decode(errors="replace")
         stderr = stderr_b.decode(errors="replace")
+        # Bound the size of untrusted tool output that flows on into
+        # parsing, findings and the persisted mission snapshot: a hostile
+        # or misbehaving target could otherwise amplify a single scan into
+        # an unbounded in-memory/on-disk blob (timeout bounds duration, not
+        # size). Truncation is on the stored/parsed copy; a positive signal
+        # for any of these tools appears early, so a cut tail never hides a
+        # real finding.
+        max_bytes = get_settings().tool_max_output_bytes
+        if len(stdout) > max_bytes:
+            stdout = stdout[:max_bytes] + "\n[... sortie tronquee (tool_max_output_bytes) ...]"
+        if len(stderr) > max_bytes:
+            stderr = stderr[:max_bytes]
         return ToolResult(
             tool=self.name,
             command=args,

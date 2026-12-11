@@ -1,22 +1,34 @@
 """mission_to_dict/mission_from_dict must round-trip faithfully -
 
 a field forgotten in either direction gets silently lost on the first
-reload from the database (see session_cookie, added after the fact).
+reload from the database. The one deliberate exception is the session
+cookie: it is a live credential kept in memory only and never persisted
+(audit finding 4), so it must NOT survive serialization.
 """
+import json
+
 from core.memory import mission_from_dict, mission_to_dict
 from core.state import MissionState, Target
 
 
-def test_session_cookie_round_trips_through_dict_conversion():
+def test_session_cookie_is_never_persisted():
+    cookie = "PHPSESSID=abc123def456; security=low"
     mission = MissionState(
         mission_id="m1",
         mission_name="t",
         operator="op",
         authorization_ref="A",
-        target=Target(host="10.0.0.1", session_cookie="PHPSESSID=abc; security=low"),
+        target=Target(host="10.0.0.1", session_cookie=cookie),
     )
-    restored = mission_from_dict(mission_to_dict(mission))
-    assert restored.target.session_cookie == "PHPSESSID=abc; security=low"
+    data = mission_to_dict(mission)
+    # The raw cookie value must appear nowhere in the serialized snapshot,
+    # only a boolean saying an authenticated session was supplied.
+    assert cookie not in json.dumps(data)
+    assert data["target"]["authenticated"] is True
+    assert "session_cookie" not in data["target"]
+    # And a reload from storage never resurrects it.
+    restored = mission_from_dict(data)
+    assert restored.target.session_cookie is None
 
 
 def test_session_cookie_defaults_to_none_when_absent():

@@ -8,6 +8,18 @@ from core.config import get_settings
 from .base import BaseTool, ToolResult
 
 
+# Prefixes of nikto's run-metadata lines (see parse_output). str.startswith
+# accepts this tuple directly.
+_NIKTO_META_PREFIXES = (
+    "target ip",
+    "target hostname",
+    "target host",
+    "target port",
+    "start time",
+    "end time",
+)
+
+
 class NiktoTool(BaseTool):
     name = "nikto"
     binary = "nikto"
@@ -49,10 +61,23 @@ class NiktoTool(BaseTool):
         # a real finding: a safety net in case a future invalid option
         # makes nikto fall into usage() again (see build_command).
         items: list[str] = []
-        for line in result.stdout.splitlines():
-            line = line.strip()
-            if line == "+ requires a value":
+        for raw in result.stdout.splitlines():
+            line = raw.strip()
+            if not line.startswith("+ "):
                 continue
-            if line.startswith("+ ") and "requested" not in line.lower():
-                items.append(line[2:])
+            body = line[2:].strip()
+            low = body.lower()
+            if body == "requires a value" or "requested" in low:
+                continue
+            # Run metadata and the end-of-scan summary carry the same "+ "
+            # prefix as real findings but are not findings themselves: on a
+            # perfectly clean target nikto still emits the target
+            # IP/host/port, start/end time and an "N item(s) reported"
+            # summary line. Counting them turned a zero-finding scan into a
+            # MEDIUM "Constatations Nikto" finding (audit finding 13).
+            if low.startswith(_NIKTO_META_PREFIXES):
+                continue
+            if "item(s) reported on remote host" in low or "host(s) tested" in low:
+                continue
+            items.append(body)
         return {"items": items}

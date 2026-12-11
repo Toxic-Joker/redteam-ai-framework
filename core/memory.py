@@ -9,7 +9,7 @@ from sqlalchemy import Column, String, Text, delete, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
-from core.state import Finding, Lead, MissionState, Severity, Target
+from core.state import Finding, Lead, MissionState, Severity, Target, _redact_blob
 
 
 class Base(DeclarativeBase):
@@ -38,7 +38,14 @@ def mission_to_dict(mission: MissionState) -> dict[str, Any]:
             "services": mission.target.services,
             "os_guess": mission.target.os_guess,
             "os_confidence": mission.target.os_confidence,
-            "session_cookie": mission.target.session_cookie,
+            # The operator-supplied session cookie is deliberately NOT
+            # persisted: it is a live credential that stays in memory for
+            # the duration of the running task only (the task keeps the
+            # MissionState object, it is no longer reloaded from the DB -
+            # see api/routes/missions.py). Storing it plaintext would hand
+            # a still-valid session to anyone with DB or backup access
+            # (audit finding 4). Only whether one was supplied is kept.
+            "authenticated": bool(mission.target.session_cookie),
         },
         "status": mission.status,
         "current_agent": mission.current_agent,
@@ -158,7 +165,13 @@ class MissionStore:
             await conn.run_sync(Base.metadata.create_all)
 
     async def save(self, mission: MissionState) -> None:
-        payload = json.dumps(mission_to_dict(mission))
+        # Catch-all redaction at the storage boundary: findings/leads are
+        # already redacted field-by-field at add time, but the append-only
+        # logs (errors, attack_chain, tool_results, scratch) are written
+        # directly by agents and could carry a cookie a tool echoed into
+        # its output. Redacting the whole structure once as it leaves the
+        # process covers them without a method per log (audit finding 7).
+        payload = json.dumps(_redact_blob(mission_to_dict(mission), mission.target.session_cookie))
         async with self._session_factory() as session:
             row = await session.get(MissionRow, mission.mission_id)
             if row is None:

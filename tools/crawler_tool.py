@@ -18,6 +18,8 @@ from urllib.parse import parse_qs, urljoin, urlparse
 import httpx
 from bs4 import BeautifulSoup
 
+from core.config import get_settings
+
 
 @dataclass
 class CrawlResult:
@@ -38,6 +40,7 @@ class CrawlerTool:
         cookie: Optional[str] = None,
         max_pages: int = 30,
         timeout: int = 10,
+        max_response_bytes: Optional[int] = None,
         transport: Optional[httpx.BaseTransport] = None,
     ) -> CrawlResult:
         # transport: injection point for tests (httpx.MockTransport), never
@@ -47,9 +50,17 @@ class CrawlerTool:
         queue: list[str] = [base_url]
         headers = {"Cookie": cookie} if cookie else {}
         base_host = urlparse(base_url).netloc
+        if max_response_bytes is None:
+            max_response_bytes = get_settings().crawler_max_response_bytes
 
+        # follow_redirects=False on purpose: httpx would otherwise follow a
+        # 3xx to any origin AND re-send the Cookie header we set at client
+        # level, leaking the operator's session to a server outside the
+        # authorized target and attributing its content to the mission
+        # (audit finding 1). We follow a redirect only when it stays on the
+        # same origin, so the cookie never leaves base_host.
         async with httpx.AsyncClient(
-            headers=headers, timeout=timeout, follow_redirects=True, transport=transport
+            headers=headers, timeout=timeout, follow_redirects=False, transport=transport
         ) as client:
             while queue and len(seen) < max_pages:
                 url = queue.pop(0)
@@ -63,7 +74,27 @@ class CrawlerTool:
                     continue
 
                 result.visited.append(url)
+
+                if response.is_redirect:
+                    location = response.headers.get("location")
+                    if location:
+                        target = urljoin(url, location).split("#", 1)[0]
+                        # Same-origin only: an off-origin redirect is out of
+                        # scope and must never be fetched with the cookie.
+                        if (
+                            urlparse(target).netloc == base_host
+                            and target not in seen
+                            and len(seen) + len(queue) < max_pages
+                        ):
+                            queue.append(target)
+                    continue
+
                 if "text/html" not in response.headers.get("content-type", ""):
+                    continue
+                # Bound the parsed body: a hostile target could serve an
+                # enormous page and blow up BeautifulSoup's memory. A real
+                # HTML page with links/forms is far below this cap.
+                if len(response.content) > max_response_bytes:
                     continue
 
                 soup = BeautifulSoup(response.text, "html.parser")
