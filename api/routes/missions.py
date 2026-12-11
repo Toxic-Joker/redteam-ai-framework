@@ -235,8 +235,10 @@ def _build_mission_summary(mission: MissionState) -> dict:
             "os_guess": mission.target.os_guess,
             "os_confidence": mission.target.os_confidence,
             # Never the raw cookie in an API response/report: only whether
-            # an authenticated session was supplied for this mission.
-            "authenticated": bool(mission.target.session_cookie),
+            # an authenticated session was supplied for this mission. The
+            # live cookie implies it; the persisted flag carries it across
+            # a reload (the cookie itself is never stored).
+            "authenticated": bool(mission.target.session_cookie) or mission.target.authenticated,
         },
         "findings": [
             {

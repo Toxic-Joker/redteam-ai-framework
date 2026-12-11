@@ -100,6 +100,10 @@ def mission_from_dict(data: dict[str, Any]) -> MissionState:
         os_guess=target_data.get("os_guess"),
         os_confidence=target_data.get("os_confidence"),
         session_cookie=target_data.get("session_cookie"),
+        # The raw cookie is never persisted; the authenticated flag is what
+        # carries "a session was supplied" across a reload. Fall back to
+        # cookie presence for any legacy row written before the flag.
+        authenticated=target_data.get("authenticated", bool(target_data.get("session_cookie"))),
     )
     mission = MissionState(
         mission_id=data["mission_id"],

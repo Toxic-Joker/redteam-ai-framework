@@ -93,7 +93,12 @@ class EnumAgent(BaseAgent):
             )
             normalized = []
             for raw, tool_name in zip(raw_results, ("gobuster", "ffuf", "nikto", "crawler", "nuclei")):
-                if isinstance(raw, Exception):
+                # CancelledError (mission aborted by the operator) is a
+                # BaseException, not an Exception: re-raise it so the abort
+                # propagates instead of being logged as a tool failure.
+                if isinstance(raw, asyncio.CancelledError):
+                    raise raw
+                if isinstance(raw, BaseException):
                     state.add_error(self.name, f"Outil {tool_name} a echoue sur {base_url}: {raw}")
                     normalized.append(None)
                 else:

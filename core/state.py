@@ -174,6 +174,13 @@ class Target:
     # report_agent.py); never guessed or automated by the framework -
     # every application handles its own login flow differently.
     session_cookie: Optional[str] = None
+    # Whether an authenticated session was supplied for this mission. On a
+    # live mission this is implied by session_cookie; it is tracked
+    # separately so that a mission reloaded from storage - where the cookie
+    # is deliberately never persisted (see core/memory.py) - still reports
+    # that it was authenticated, instead of flipping to "unauthenticated"
+    # on the first reload.
+    authenticated: bool = False
 
 
 @dataclass
