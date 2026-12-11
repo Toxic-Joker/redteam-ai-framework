@@ -229,7 +229,7 @@ class ReconAgent(BaseAgent):
             ),
             user_prompt=f"Ports ouverts: {open_ports}. OS detecte: {os_guess} (confiance {os_confidence}).",
         )
-        for suggestion in llm_summary.get("suggested_leads") or []:
+        for suggestion in self._as_list(llm_summary.get("suggested_leads")):
             state.add_lead(
                 Lead(
                     title=str(suggestion)[:200],

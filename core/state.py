@@ -7,6 +7,7 @@ in a language model's response. See PROJECT.md, guiding principle.
 from __future__ import annotations
 
 import ipaddress
+import re
 import socket
 import uuid
 from dataclasses import dataclass, field
@@ -41,10 +42,48 @@ def _redact(text: str, secret: Optional[str]) -> str:
     in evidence/description (see docs/HISTORY.md, section 20). Doesn't
     replace the discipline of never passing the raw cookie through the
     API/report (already the case elsewhere), adds to it.
+
+    A session cookie is usually several "name=value" pairs ("PHPSESSID=abc;
+    security=low"). A tool can echo only part of it (one pair, or the bare
+    token value), so redacting only the exact full string would let a
+    still-live token survive. We therefore also redact each individual pair
+    and each value long enough to be a real secret (>= 6 chars, so a short
+    flag value like "low" isn't scrubbed everywhere it appears).
     """
     if not secret or not text:
         return text
-    return text.replace(secret, "***")
+    out = text.replace(secret, "***")
+    for pair in secret.split(";"):
+        pair = pair.strip()
+        if not pair:
+            continue
+        out = out.replace(pair, "***")
+        if "=" in pair:
+            value = pair.split("=", 1)[1].strip()
+            if len(value) >= 6:
+                out = out.replace(value, "***")
+    return out
+
+
+def _redact_blob(obj, secret: Optional[str]):
+    """Catch-all redaction over an arbitrary JSON-serializable structure,
+
+    applied at every outward boundary (storage, API response). The
+    append-only logs (errors, attack_chain, tool_results, scratch) are
+    written directly by agents all over the codebase rather than through a
+    single method, so a per-field redactor can't cover them; redacting the
+    whole structure once as it leaves the process does. "***" is valid in
+    any string position, so this never breaks the JSON shape.
+    """
+    if not secret:
+        return obj
+    if isinstance(obj, str):
+        return _redact(obj, secret)
+    if isinstance(obj, list):
+        return [_redact_blob(v, secret) for v in obj]
+    if isinstance(obj, dict):
+        return {k: _redact_blob(v, secret) for k, v in obj.items()}
+    return obj
 
 
 def _dedup_key_text(value: str) -> str:
@@ -178,6 +217,7 @@ class MissionState:
         # mission, which would otherwise produce literally duplicated
         # findings in the report.
         cookie = self.target.session_cookie
+        finding.title = _redact(finding.title, cookie)
         finding.evidence = _redact(finding.evidence, cookie)
         finding.description = _redact(finding.description, cookie)
         finding.affected_component = _redact(finding.affected_component, cookie)
@@ -195,6 +235,7 @@ class MissionState:
         self.updated_at = _now()
 
     def add_lead(self, lead: Lead) -> None:
+        lead.title = _redact(lead.title, self.target.session_cookie)
         lead.rationale = _redact(lead.rationale, self.target.session_cookie)
 
         # Same deduplication logic as add_finding, on (title, source).
@@ -203,6 +244,15 @@ class MissionState:
             if (_dedup_key_text(existing.title), existing.source) == key:
                 return
         self.leads.append(lead)
+        self.updated_at = _now()
+
+    def add_error(self, agent: str, message: str) -> None:
+        # Single redacted entry point for the errors log. An exception
+        # string can carry a URL with the session cookie echoed in it, so
+        # it goes through the same redaction as findings/leads rather than
+        # a bare append (defense in depth; the outward-boundary _redact_blob
+        # catch-all covers any append this method misses).
+        self.errors.append({"agent": agent, "message": _redact(message, self.target.session_cookie)})
         self.updated_at = _now()
 
 
@@ -338,3 +388,35 @@ def is_safe_target_argument(host: str) -> bool:
     (docs/HISTORY.md, section 27).
     """
     return not host.startswith("-")
+
+
+_HOSTNAME_LABEL = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$")
+
+
+def is_valid_target_host(host: str) -> bool:
+    """Admission-time grammar for target_host: exactly one hostname or IP
+
+    address, nothing URL-shaped. Complements is_safe_target_argument (which
+    only rejects a leading '-') and is independent of the optional CIDR
+    guard (which is disabled by default). Without a grammar, empty input,
+    URL-shaped input ("http://x/a?b"), or control characters reach the
+    tools, where nmap parses a target expression while the web agents
+    interpolate the same value into "scheme://host:port" - acceptance no
+    longer means one intended host across both consumers (docs/HISTORY.md,
+    audit finding 20). A value accepted here is a bare host for both.
+    """
+    if not host:
+        return False
+    if any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in host):
+        return False
+    if any(c in "/\\?#@%" for c in host):
+        return False
+    try:
+        ipaddress.ip_address(host)
+        return True
+    except ValueError:
+        pass
+    if len(host) > 253:
+        return False
+    labels = host.rstrip(".").split(".")
+    return all(_HOSTNAME_LABEL.match(label) for label in labels)

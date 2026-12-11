@@ -55,6 +55,12 @@ class DalfoxTool(BaseTool):
                 data = json.loads(line)
             except json.JSONDecodeError:
                 continue
+            # A JSONL line can be valid JSON that isn't an object (a bare
+            # number, string or list); data.get(...) would raise and abort
+            # the whole parse, dropping every later line. Skip non-objects
+            # (audit finding 15).
+            if not isinstance(data, dict):
+                continue
             entry = {
                 "param": data.get("param", ""),
                 "payload": data.get("payload", ""),
@@ -64,7 +70,12 @@ class DalfoxTool(BaseTool):
             }
             finding_type = data.get("type")
             if finding_type == VERIFIED_TYPE:
-                verified.append(entry)
+                # A "V" record must carry something actionable (a param, a
+                # payload or evidence) before it becomes a CRITICAL
+                # exploited finding; an empty "V" record is dropped rather
+                # than reported with no evidence (audit finding 15).
+                if entry["param"] or entry["payload"] or entry["evidence"]:
+                    verified.append(entry)
             elif finding_type == REFLECTED_TYPE:
                 reflected.append(entry)
             # "A" and "I": neither a confirmation nor an actionable

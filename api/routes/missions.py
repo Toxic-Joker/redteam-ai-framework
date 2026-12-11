@@ -24,9 +24,11 @@ from core.orchestrator import run_mission
 from core.state import (
     MissionState,
     Target,
+    _redact_blob,
     compute_overall_risk,
     is_safe_target_argument,
     is_target_in_allowed_ranges,
+    is_valid_target_host,
 )
 
 router = APIRouter()
@@ -35,6 +37,14 @@ router = APIRouter()
 # BackgroundTasks gives no handle on the task once launched; so the
 # asyncio.Task handle is kept here, purged as soon as a mission finishes.
 _running_tasks: dict[str, asyncio.Task] = {}
+
+
+def _remove_report_files(mission_id: str) -> None:
+    reports_dir = get_settings().reports_dir
+    for ext in (".html", ".pdf"):
+        path = os.path.join(reports_dir, f"{mission_id}{ext}")
+        if os.path.exists(path):
+            os.remove(path)
 
 
 class MissionCreateRequest(BaseModel):
@@ -52,11 +62,17 @@ class MissionCreateRequest(BaseModel):
 
     @field_validator("target_host")
     @classmethod
-    def _reject_argument_injection(cls, value: str) -> str:
-        # core/state.py::is_safe_target_argument - checked once here so
-        # every tool downstream (nmap, dalfox, ...) is covered.
-        if not is_safe_target_argument(value):
-            raise ValueError("target_host ne doit pas commencer par '-' (confondu avec une option CLI)")
+    def _validate_target_host(cls, value: str) -> str:
+        # Full host grammar + argument-injection guard, checked once here so
+        # every tool downstream (nmap, dalfox, ...) is covered. A value
+        # accepted here is a single bare host for both nmap and the web
+        # agents (core/state.py, audit findings 20 and 27).
+        if not is_valid_target_host(value) or not is_safe_target_argument(value):
+            raise ValueError(
+                "target_host doit etre un hote unique (nom de domaine ou adresse IP), sans "
+                "schema d'URL, chemin, espace ni caractere de controle, et ne doit pas "
+                "commencer par '-'."
+            )
         return value
 
 
@@ -67,10 +83,28 @@ async def create_mission(payload: MissionCreateRequest):
         raise HTTPException(status_code=400, detail="authorization_ref est obligatoire (REQUIRE_AUTHORIZATION=true)")
 
     allowed_ranges = settings.allowed_target_ranges_list()
-    if not is_target_in_allowed_ranges(payload.target_host, allowed_ranges):
+    if allowed_ranges:
+        # The scope check resolves a hostname via a synchronous DNS call;
+        # run it off the event loop so a slow resolver can't stall every
+        # other API request/WebSocket for its duration (audit perf 4).
+        in_range = await asyncio.to_thread(is_target_in_allowed_ranges, payload.target_host, allowed_ranges)
+        if not in_range:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Cible hors des plages autorisees par ALLOWED_TARGET_RANGES ({', '.join(allowed_ranges)})",
+            )
+
+    # Global admission bound: cap concurrent running missions so overlapping
+    # missions' subprocess peaks can't exhaust host RAM (audit perf 1). The
+    # check and the registration below are both synchronous with no await
+    # between them, so two concurrent POSTs can't both slip past the cap.
+    if len(_running_tasks) >= settings.max_concurrent_missions:
         raise HTTPException(
-            status_code=400,
-            detail=f"Cible hors des plages autorisees par ALLOWED_TARGET_RANGES ({', '.join(allowed_ranges)})",
+            status_code=429,
+            detail=(
+                f"Nombre maximal de missions simultanees atteint ({settings.max_concurrent_missions}). "
+                "Reessayez quand une mission en cours se termine."
+            ),
         )
 
     mission = MissionState(
@@ -82,19 +116,23 @@ async def create_mission(payload: MissionCreateRequest):
     )
     mission.status = "running"
 
-    store = get_store()
-    await store.save(mission)
-
-    task = asyncio.create_task(_execute_mission(mission.mission_id))
+    # The task keeps the live MissionState object (with the in-memory
+    # session cookie) rather than reloading it from the DB, so the cookie
+    # never has to be persisted (audit finding 4). Registration is
+    # synchronous right after create_task; a done-callback guarantees the
+    # registry entry is removed even if the coroutine is cancelled before
+    # its own finally block runs (audit finding 8).
+    task = asyncio.create_task(_execute_mission(mission))
     _running_tasks[mission.mission_id] = task
+    task.add_done_callback(lambda t, mid=mission.mission_id: _running_tasks.pop(mid, None))
     return {"mission_id": mission.mission_id, "status": mission.status}
 
 
-async def _execute_mission(mission_id: str) -> None:
+async def _execute_mission(mission: MissionState) -> None:
     store = get_store()
-    mission = await store.get(mission_id)
-    if mission is None:
-        return
+    mission_id = mission.mission_id
+    # Persist the initial "running" state so a GET right after POST sees it.
+    await store.save(mission)
 
     async def on_progress(current: MissionState) -> None:
         current.updated_at = datetime.now(timezone.utc).isoformat()
@@ -139,10 +177,8 @@ async def delete_mission(mission_id: str):
     if mission is None:
         raise HTTPException(status_code=404, detail="Mission introuvable")
 
-    for ext in (".html", ".pdf"):
-        path = os.path.join(get_settings().reports_dir, f"{mission_id}{ext}")
-        if os.path.exists(path):
-            os.remove(path)
+    # Filesystem unlink off the event loop (audit perf 4).
+    await asyncio.to_thread(_remove_report_files, mission_id)
 
     await store.delete(mission_id)
     return {"mission_id": mission_id, "deleted": True}
@@ -174,6 +210,15 @@ async def get_mission(mission_id: str):
 
 
 def _mission_summary(mission: MissionState) -> dict:
+    # Catch-all redaction at the API boundary, mirroring the storage
+    # boundary in core/memory.py: findings/leads are already redacted at
+    # add time, this covers the append-only logs (errors, attack_chain) a
+    # tool could echo a cookie into (audit finding 7). No-op once the
+    # cookie is absent (e.g. a historical mission reloaded from the DB).
+    return _redact_blob(_build_mission_summary(mission), mission.target.session_cookie)
+
+
+def _build_mission_summary(mission: MissionState) -> dict:
     return {
         "mission_id": mission.mission_id,
         "mission_name": mission.mission_name,
