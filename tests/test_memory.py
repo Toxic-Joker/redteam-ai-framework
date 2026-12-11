@@ -31,6 +31,21 @@ def test_session_cookie_is_never_persisted():
     assert restored.target.session_cookie is None
 
 
+def test_authenticated_flag_survives_reload_even_though_cookie_does_not():
+    # The cookie is dropped on serialization, but a reloaded mission must
+    # still report that it was authenticated (audit review follow-up).
+    mission = MissionState(
+        mission_id="m3",
+        mission_name="t",
+        operator="op",
+        authorization_ref="A",
+        target=Target(host="10.0.0.1", session_cookie="PHPSESSID=abcdef123456"),
+    )
+    restored = mission_from_dict(mission_to_dict(mission))
+    assert restored.target.session_cookie is None
+    assert restored.target.authenticated is True
+
+
 def test_session_cookie_defaults_to_none_when_absent():
     mission = MissionState(
         mission_id="m2", mission_name="t", operator="op", authorization_ref="A", target=Target(host="10.0.0.1")
