@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="560" viewBox="0 0 1200 560" font-family="'Fira Code', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" role="img" aria-labelledby="t d">
+<title id="t">What runs where</title><desc id="d">Your browser opens the dashboard on port 8000 of your own machine. Docker Compose runs the framework container (dashboard and API, orchestrator, security tools) and an Ollama container with the local model. Missions and reports are saved in local folders. Only the tools reach the target.</desc><defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0a0a0a"/><stop offset="1" stop-color="#0c110e"/></linearGradient>
+<radialGradient id="glow" cx="0.1" cy="0.02" r="0.65"><stop offset="0" stop-color="#00ff66" stop-opacity="0.12"/><stop offset="1" stop-color="#00ff66" stop-opacity="0"/></radialGradient>
+<pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" fill="#00ff66" fill-opacity="0.07"/></pattern>
+<filter id="soft" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000" flood-opacity="0.4"/></filter>
+<marker id="m00ff66" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="#00ff66"/></marker>
+<marker id="mffbd2e" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="#ffbd2e"/></marker>
+<marker id="mff5f56" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="#ff5f56"/></marker>
+<marker id="md4dad6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="#d4dad6"/></marker>
+</defs>
+<rect width="1200" height="560" rx="14" fill="url(#bg)"/>
+<rect width="1200" height="560" rx="14" fill="url(#dots)"/>
+<rect width="1200" height="560" rx="14" fill="url(#glow)"/>
+<rect x="0.5" y="0.5" width="1199" height="559" rx="14" fill="none" stroke="#26352b"/>
+<text x="38" y="58" fill="#f0f5f1" font-size="28" font-weight="700" text-anchor="start">What runs where</text>
+<text x="38" y="88" fill="#8b9a91" font-size="15" font-weight="400" text-anchor="start">The AI runs on your own machine. Only the tools reach the target you chose.</text>
+<rect x="38" y="212" width="200" height="86" rx="10" fill="#101512" stroke="#26352b" filter="url(#soft)"/>
+<rect x="38" y="226" width="4" height="58" rx="2" fill="#d4dad6"/>
+<text x="54" y="237" fill="#d4dad6" font-size="12" font-weight="600" text-anchor="start">YOU</text>
+<text x="54" y="261" fill="#f0f5f1" font-size="17" font-weight="700" text-anchor="start">Browser</text>
+<text x="54" y="284" fill="#8b9a91" font-size="13" font-weight="400" text-anchor="start">localhost:8000</text>
+<rect x="278" y="118" width="644" height="400" rx="12" fill="#00ff66" fill-opacity="0.035" stroke="#00ff66" stroke-opacity="0.35"/>
+<text x="294" y="145" font-size="13"><tspan fill="#00ff66" font-weight="700" letter-spacing="1.5">DOCKER COMPOSE</tspan><tspan fill="#8b9a91" dx="14">your machine</tspan></text>
+<rect x="294" y="162" width="612" height="154" rx="12" fill="#00ff66" fill-opacity="0.035" stroke="#00ff66" stroke-opacity="0.35"/>
+<text x="310" y="189" font-size="13"><tspan fill="#00ff66" font-weight="700" letter-spacing="1.5">FRAMEWORK</tspan><tspan fill="#8b9a91" dx="14">container, runs as non-root</tspan></text>
+<rect x="308" y="212" width="180" height="86" rx="10" fill="#101512" stroke="#26352b" filter="url(#soft)"/>
+<rect x="308" y="226" width="4" height="58" rx="2" fill="#00ff66"/>
+<text x="324" y="237" fill="#00ff66" font-size="12" font-weight="600" text-anchor="start">FASTAPI</text>
+<text x="324" y="261" fill="#f0f5f1" font-size="17" font-weight="700" text-anchor="start">Dashboard</text>
+<text x="324" y="284" fill="#8b9a91" font-size="13" font-weight="400" text-anchor="start">API, live updates</text>
+<rect x="514" y="212" width="176" height="86" rx="10" fill="#101512" stroke="#26352b" filter="url(#soft)"/>
+<rect x="514" y="226" width="4" height="58" rx="2" fill="#00ff66"/>
+<text x="530" y="237" fill="#00ff66" font-size="12" font-weight="600" text-anchor="start">LANGGRAPH</text>
+<text x="530" y="261" fill="#f0f5f1" font-size="17" font-weight="700" text-anchor="start">Orchestrator</text>
+<text x="530" y="284" fill="#8b9a91" font-size="13" font-weight="400" text-anchor="start">5 agents</text>
+<rect x="716" y="212" width="176" height="86" rx="10" fill="#101512" stroke="#26352b" filter="url(#soft)"/>
+<rect x="716" y="226" width="4" height="58" rx="2" fill="#ff5f56"/>
+<text x="732" y="237" fill="#ff5f56" font-size="12" font-weight="600" text-anchor="start">TOOLS</text>
+<text x="732" y="261" fill="#f0f5f1" font-size="17" font-weight="700" text-anchor="start">8 scanners</text>
+<text x="732" y="284" fill="#8b9a91" font-size="13" font-weight="400" text-anchor="start">nmap to commix</text>
+<rect x="976" y="212" width="186" height="86" rx="10" fill="#101512" stroke="#26352b" filter="url(#soft)"/>
+<rect x="976" y="226" width="4" height="58" rx="2" fill="#ff5f56"/>
+<text x="992" y="237" fill="#ff5f56" font-size="12" font-weight="600" text-anchor="start">OUTSIDE</text>
+<text x="992" y="261" fill="#f0f5f1" font-size="17" font-weight="700" text-anchor="start">Target</text>
+<text x="992" y="284" fill="#8b9a91" font-size="13" font-weight="400" text-anchor="start">never bundled</text>
+<rect x="308" y="390" width="212" height="86" rx="10" fill="#101512" stroke="#26352b" filter="url(#soft)"/>
+<rect x="308" y="404" width="4" height="58" rx="2" fill="#d4dad6"/>
+<text x="324" y="415" fill="#d4dad6" font-size="12" font-weight="600" text-anchor="start">YOUR DISK</text>
+<text x="324" y="439" fill="#f0f5f1" font-size="17" font-weight="700" text-anchor="start">Saved results</text>
+<text x="324" y="462" fill="#8b9a91" font-size="13" font-weight="400" text-anchor="start">./db and ./reports</text>
+<rect x="560" y="390" width="332" height="86" rx="10" fill="#101512" stroke="#ffbd2e" stroke-opacity="0.6" stroke-dasharray="6 5"/>
+<text x="576" y="415" fill="#ffbd2e" font-size="12" font-weight="600" text-anchor="start">OLLAMA CONTAINER</text>
+<text x="576" y="439" fill="#f0f5f1" font-size="17" font-weight="700" text-anchor="start">Local AI model</text>
+<text x="576" y="462" fill="#8b9a91" font-size="13" font-weight="400" text-anchor="start">qwen3.5:9b, no cloud, no API key</text>
+<path d="M238 255.0 L308 255.0" fill="none" stroke="#00ff66" stroke-width="2" stroke-opacity="0.85" stroke-linejoin="round" marker-end="url(#m00ff66)" marker-start="url(#m00ff66)"/>
+<path d="M488 255.0 L514 255.0" fill="none" stroke="#00ff66" stroke-width="2" stroke-opacity="0.85" stroke-linejoin="round" marker-end="url(#m00ff66)"/>
+<path d="M690 255.0 L716 255.0" fill="none" stroke="#00ff66" stroke-width="2" stroke-opacity="0.85" stroke-linejoin="round" marker-end="url(#m00ff66)"/>
+<path d="M892 255.0 L976 255.0" fill="none" stroke="#ff5f56" stroke-width="2" stroke-opacity="0.85" stroke-linejoin="round" marker-end="url(#mff5f56)"/>
+<path d="M398 316 L398 390" fill="none" stroke="#d4dad6" stroke-width="2" stroke-opacity="0.85" stroke-linejoin="round" marker-end="url(#md4dad6)"/>
+<path d="M602 390 L602 298" fill="none" stroke="#ffbd2e" stroke-width="2" stroke-opacity="0.85" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#mffbd2e)"/>
+<text x="616" y="356" fill="#ffbd2e" font-size="13" font-weight="400" text-anchor="start">advice only</text>
+</svg>

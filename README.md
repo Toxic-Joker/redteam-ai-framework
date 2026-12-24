@@ -18,6 +18,8 @@ nikto, sqlmap, ffuf, nuclei, dalfox, commix) actually produced, never in the mod
   <a href="#questions">Questions</a>
 </p>
 
+<img src="docs/workflow.svg" width="100%" alt="How a mission runs. You give a target and an authorization reference, and the request is checked. The orchestrator then runs five phases in order: recon (DNS, nmap), enum (gobuster, ffuf, nikto, nuclei, crawler), exploit (sqlmap, dalfox, commix), postexploit (no tool, leads only) and report (risk computed, PDF generated). The local AI drafts summaries and suggests leads, and never sets a severity or the risk score.">
+
 See [`PROJECT.md`](PROJECT.md) for the mission, audiences, and MVP scope; [`CLAUDE.md`](CLAUDE.md)
 for the technical blueprint; [`docs/HISTORY.md`](docs/HISTORY.md) for the full retrospective of
 every incident, fix, and audit.
@@ -57,6 +59,8 @@ default](#secured-by-default)).
 A small, locally-hosted model loops, hallucinates, and returns malformed JSON in practice — the
 architecture is built around that fact, not against it:
 
+<img src="docs/severity.svg" width="100%" alt="How a result gets its severity. Proven by an exploitation tool: keeps its severity, up to critical. Found but not exploited: capped at medium. Not confirmed, such as an AI idea: becomes a lead with no severity. The overall risk is the highest severity among findings, and leads never count.">
+
 - **A mission always finishes.** An anti-loop guardrail (`enforce_progression`) forces the mission
   toward `report` once a cycle limit is hit, and a stuck or unreachable Ollama call degrades to an
   empty consultative reply rather than freezing the phase.
@@ -74,6 +78,8 @@ architecture is built around that fact, not against it:
 ## Secured by default
 
 A tool built to find security gaps holds itself to the same standard on its own exposure surface:
+
+<img src="docs/architecture.svg" width="100%" alt="What runs where. Your browser opens the dashboard on port 8000 of your own machine. Docker Compose runs the framework container, as non-root, with the dashboard, the orchestrator and the security tools, and a separate Ollama container with the local AI model. Results are saved in the local db and reports folders. Only the tools reach the target.">
 
 - **Nothing is reachable off your machine unless you ask.** `BIND_HOST` defaults to `127.0.0.1`
   (opt-in to expose, not opt-out) — set it to `0.0.0.0` to reach the dashboard from your LAN.
