@@ -44,14 +44,25 @@ class NucleiTool(BaseTool):
                 data = json.loads(line)
             except json.JSONDecodeError:
                 continue
-            info = data.get("info") or {}
+            # Skip a valid-JSON line that isn't an object, and any record
+            # with no template identity at all: an empty "{}" would
+            # otherwise become an INFO finding with a severity taken from
+            # nothing (audit finding 15).
+            if not isinstance(data, dict):
+                continue
+            info = data.get("info") if isinstance(data.get("info"), dict) else {}
+            template_id = data.get("template-id", "")
+            name = info.get("name", "")
+            matched_at = data.get("matched-at", "")
+            if not (template_id or name or matched_at):
+                continue
             matches.append(
                 {
-                    "template_id": data.get("template-id", ""),
-                    "name": info.get("name", ""),
+                    "template_id": template_id,
+                    "name": name,
                     "severity": (info.get("severity") or "info").lower(),
                     "description": info.get("description", ""),
-                    "matched_at": data.get("matched-at", ""),
+                    "matched_at": matched_at,
                     "curl_command": data.get("curl-command", ""),
                 }
             )

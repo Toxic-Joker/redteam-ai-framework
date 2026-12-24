@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="482" viewBox="0 0 1200 482" font-family="'Fira Code', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" role="img" aria-labelledby="t d">
+<title id="t">How a result gets its severity</title><desc id="d">A result proven by an exploitation tool keeps its high severity. A result seen but not exploited is capped at medium. A hunch becomes a lead with no severity. The overall risk is the highest severity among findings; leads never count.</desc><defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0a0a0a"/><stop offset="1" stop-color="#0c110e"/></linearGradient>
+<radialGradient id="glow" cx="0.1" cy="0.02" r="0.65"><stop offset="0" stop-color="#00ff66" stop-opacity="0.12"/><stop offset="1" stop-color="#00ff66" stop-opacity="0"/></radialGradient>
+<pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" fill="#00ff66" fill-opacity="0.07"/></pattern>
+<filter id="soft" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000" flood-opacity="0.4"/></filter>
+<marker id="m00ff66" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="#00ff66"/></marker>
+<marker id="mffbd2e" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="#ffbd2e"/></marker>
+<marker id="mff5f56" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="#ff5f56"/></marker>
+<marker id="md4dad6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="#d4dad6"/></marker>
+</defs>
+<rect width="1200" height="482" rx="14" fill="url(#bg)"/>
+<rect width="1200" height="482" rx="14" fill="url(#dots)"/>
+<rect width="1200" height="482" rx="14" fill="url(#glow)"/>
+<rect x="0.5" y="0.5" width="1199" height="481" rx="14" fill="none" stroke="#26352b"/>
+<text x="38" y="58" fill="#f0f5f1" font-size="28" font-weight="700" text-anchor="start">How a result gets its severity</text>
+<text x="38" y="88" fill="#8b9a91" font-size="15" font-weight="400" text-anchor="start">No proof, no high severity. The AI has no say in it.</text>
+<rect x="38" y="122" width="264" height="86" rx="10" fill="#101512" stroke="#26352b" filter="url(#soft)"/>
+<rect x="38" y="136" width="4" height="58" rx="2" fill="#ff5f56"/>
+<text x="54" y="147" fill="#ff5f56" font-size="12" font-weight="600" text-anchor="start">PROVEN</text>
+<text x="54" y="171" fill="#f0f5f1" font-size="17" font-weight="700" text-anchor="start">A tool exploited it</text>
+<text x="54" y="194" fill="#8b9a91" font-size="13" font-weight="400" text-anchor="start">sqlmap, dalfox, commix</text>
+<rect x="342" y="122" width="252" height="86" rx="10" fill="#101512" stroke="#26352b" filter="url(#soft)"/>
+<rect x="342" y="136" width="4" height="58" rx="2" fill="#ff5f56"/>
+<text x="358" y="147" fill="#ff5f56" font-size="12" font-weight="600" text-anchor="start">RULE</text>
+<text x="358" y="171" fill="#f0f5f1" font-size="17" font-weight="700" text-anchor="start">Keeps its severity</text>
+<text x="358" y="194" fill="#8b9a91" font-size="13" font-weight="400" text-anchor="start">up to CRITICAL</text>
+<rect x="634" y="122" width="236" height="86" rx="10" fill="#101512" stroke="#26352b" filter="url(#soft)"/>
+<rect x="634" y="136" width="4" height="58" rx="2" fill="#ff5f56"/>
+<text x="650" y="147" fill="#ff5f56" font-size="12" font-weight="600" text-anchor="start">FINDING</text>
+<text x="650" y="171" fill="#f0f5f1" font-size="17" font-weight="700" text-anchor="start">Scored</text>
+<text x="650" y="194" fill="#8b9a91" font-size="13" font-weight="400" text-anchor="start">with the tool&#x27;s proof</text>
+<path d="M302 165.0 L342 165.0" fill="none" stroke="#ff5f56" stroke-width="2" stroke-opacity="0.85" stroke-linejoin="round" marker-end="url(#mff5f56)"/>
+<path d="M594 165.0 L634 165.0" fill="none" stroke="#ff5f56" stroke-width="2" stroke-opacity="0.85" stroke-linejoin="round" marker-end="url(#mff5f56)"/>
+<rect x="38" y="240" width="264" height="86" rx="10" fill="#101512" stroke="#26352b" filter="url(#soft)"/>
+<rect x="38" y="254" width="4" height="58" rx="2" fill="#00ff66"/>
+<text x="54" y="265" fill="#00ff66" font-size="12" font-weight="600" text-anchor="start">SEEN</text>
+<text x="54" y="289" fill="#f0f5f1" font-size="17" font-weight="700" text-anchor="start">Found, not exploited</text>
+<text x="54" y="312" fill="#8b9a91" font-size="13" font-weight="400" text-anchor="start">nmap, nikto, nuclei...</text>
+<rect x="342" y="240" width="252" height="86" rx="10" fill="#101512" stroke="#26352b" filter="url(#soft)"/>
+<rect x="342" y="254" width="4" height="58" rx="2" fill="#00ff66"/>
+<text x="358" y="265" fill="#00ff66" font-size="12" font-weight="600" text-anchor="start">RULE</text>
+<text x="358" y="289" fill="#f0f5f1" font-size="17" font-weight="700" text-anchor="start">Capped at MEDIUM</text>
+<text x="358" y="312" fill="#8b9a91" font-size="13" font-weight="400" text-anchor="start">the cap is noted</text>
+<rect x="634" y="240" width="236" height="86" rx="10" fill="#101512" stroke="#26352b" filter="url(#soft)"/>
+<rect x="634" y="254" width="4" height="58" rx="2" fill="#00ff66"/>
+<text x="650" y="265" fill="#00ff66" font-size="12" font-weight="600" text-anchor="start">FINDING</text>
+<text x="650" y="289" fill="#f0f5f1" font-size="17" font-weight="700" text-anchor="start">Scored</text>
+<text x="650" y="312" fill="#8b9a91" font-size="13" font-weight="400" text-anchor="start">MEDIUM or lower</text>
+<path d="M302 283.0 L342 283.0" fill="none" stroke="#00ff66" stroke-width="2" stroke-opacity="0.85" stroke-linejoin="round" marker-end="url(#m00ff66)"/>
+<path d="M594 283.0 L634 283.0" fill="none" stroke="#00ff66" stroke-width="2" stroke-opacity="0.85" stroke-linejoin="round" marker-end="url(#m00ff66)"/>
+<rect x="38" y="358" width="264" height="86" rx="10" fill="#101512" stroke="#26352b" filter="url(#soft)"/>
+<rect x="38" y="372" width="4" height="58" rx="2" fill="#ffbd2e"/>
+<text x="54" y="383" fill="#ffbd2e" font-size="12" font-weight="600" text-anchor="start">HUNCH</text>
+<text x="54" y="407" fill="#f0f5f1" font-size="17" font-weight="700" text-anchor="start">Not confirmed</text>
+<text x="54" y="430" fill="#8b9a91" font-size="13" font-weight="400" text-anchor="start">AI idea, weak signal</text>
+<rect x="342" y="358" width="252" height="86" rx="10" fill="#101512" stroke="#26352b" filter="url(#soft)"/>
+<rect x="342" y="372" width="4" height="58" rx="2" fill="#ffbd2e"/>
+<text x="358" y="383" fill="#ffbd2e" font-size="12" font-weight="600" text-anchor="start">RULE</text>
+<text x="358" y="407" fill="#f0f5f1" font-size="17" font-weight="700" text-anchor="start">Gets no severity</text>
+<text x="358" y="430" fill="#8b9a91" font-size="13" font-weight="400" text-anchor="start">kept on its own list</text>
+<rect x="634" y="358" width="236" height="86" rx="10" fill="#101512" stroke="#ffbd2e" stroke-opacity="0.6" stroke-dasharray="6 5"/>
+<text x="650" y="383" fill="#ffbd2e" font-size="12" font-weight="600" text-anchor="start">LEAD</text>
+<text x="650" y="407" fill="#f0f5f1" font-size="17" font-weight="700" text-anchor="start">Not scored</text>
+<text x="650" y="430" fill="#8b9a91" font-size="13" font-weight="400" text-anchor="start">check it by hand</text>
+<path d="M302 401.0 L342 401.0" fill="none" stroke="#ffbd2e" stroke-width="2" stroke-opacity="0.85" stroke-linejoin="round" marker-end="url(#mffbd2e)"/>
+<path d="M594 401.0 L634 401.0" fill="none" stroke="#ffbd2e" stroke-width="2" stroke-opacity="0.85" stroke-linejoin="round" marker-end="url(#mffbd2e)"/>
+<rect x="942" y="171" width="220" height="106" rx="10" fill="#101512" stroke="#26352b" filter="url(#soft)"/>
+<rect x="942" y="185" width="4" height="78" rx="2" fill="#d4dad6"/>
+<text x="958" y="196" fill="#d4dad6" font-size="12" font-weight="600" text-anchor="start">OVERALL RISK</text>
+<text x="958" y="220" fill="#f0f5f1" font-size="17" font-weight="700" text-anchor="start">Highest finding</text>
+<text x="958" y="243" fill="#8b9a91" font-size="13" font-weight="400" text-anchor="start">same findings,</text>
+<text x="958" y="263" fill="#8b9a91" font-size="13" font-weight="400" text-anchor="start">same score</text>
+<path d="M870 165.0 L906 165.0 L906 208.0 L942 208.0" fill="none" stroke="#ff5f56" stroke-width="2" stroke-opacity="0.85" stroke-linejoin="round" marker-end="url(#mff5f56)"/>
+<path d="M870 283.0 L906 283.0 L906 240.0 L942 240.0" fill="none" stroke="#00ff66" stroke-width="2" stroke-opacity="0.85" stroke-linejoin="round" marker-end="url(#m00ff66)"/>
+<text x="890" y="397.0" fill="#ffbd2e" font-size="13" font-weight="400" text-anchor="start">listed in the report,</text>
+<text x="890" y="417.0" fill="#ffbd2e" font-size="13" font-weight="400" text-anchor="start">never in the risk score</text>
+</svg>

@@ -18,6 +18,8 @@ nikto, sqlmap, ffuf, nuclei, dalfox, commix) actually produced, never in the mod
   <a href="#questions">Questions</a>
 </p>
 
+<img src="docs/workflow.svg" width="100%" alt="How a mission runs. You give a target and an authorization reference, and the request is checked. The orchestrator then runs five phases in order: recon (DNS, nmap), enum (gobuster, ffuf, nikto, nuclei, crawler), exploit (sqlmap, dalfox, commix), postexploit (no tool, leads only) and report (risk computed, PDF generated). The local AI drafts summaries and suggests leads, and never sets a severity or the risk score.">
+
 See [`PROJECT.md`](PROJECT.md) for the mission, audiences, and MVP scope; [`CLAUDE.md`](CLAUDE.md)
 for the technical blueprint; [`docs/HISTORY.md`](docs/HISTORY.md) for the full retrospective of
 every incident, fix, and audit.
@@ -57,6 +59,8 @@ default](#secured-by-default)).
 A small, locally-hosted model loops, hallucinates, and returns malformed JSON in practice — the
 architecture is built around that fact, not against it:
 
+<img src="docs/severity.svg" width="100%" alt="How a result gets its severity. Proven by an exploitation tool: keeps its severity, up to critical. Found but not exploited: capped at medium. Not confirmed, such as an AI idea: becomes a lead with no severity. The overall risk is the highest severity among findings, and leads never count.">
+
 - **A mission always finishes.** An anti-loop guardrail (`enforce_progression`) forces the mission
   toward `report` once a cycle limit is hit, and a stuck or unreachable Ollama call degrades to an
   empty consultative reply rather than freezing the phase.
@@ -75,6 +79,8 @@ architecture is built around that fact, not against it:
 
 A tool built to find security gaps holds itself to the same standard on its own exposure surface:
 
+<img src="docs/architecture.svg" width="100%" alt="What runs where. Your browser opens the dashboard on port 8000 of your own machine. Docker Compose runs the framework container, as non-root, with the dashboard, the orchestrator and the security tools, and a separate Ollama container with the local AI model. Results are saved in the local db and reports folders. Only the tools reach the target.">
+
 - **Nothing is reachable off your machine unless you ask.** `BIND_HOST` defaults to `127.0.0.1`
   (opt-in to expose, not opt-out) — set it to `0.0.0.0` to reach the dashboard from your LAN.
 - **Every `/api/*` route, plus the WebSocket, can require a shared key.** Set `API_KEY` for a
@@ -85,8 +91,8 @@ A tool built to find security gaps holds itself to the same standard on its own 
   granted that a mission doesn't need.
 - **A target can't smuggle a flag into a tool's own argv.** Every `target_host` is validated at
   the API boundary before it ever reaches `nmap` or `dalfox` as a bare CLI argument.
-- **Session cookies never leak into storage.** Any cookie supplied for an authenticated mission is
-  redacted from every `Finding`/`Lead` before it's written to disk.
+- **Session cookies are never stored.** A cookie supplied for an authenticated mission stays in
+  memory only, and is redacted from any tool output that echoes it before that output is saved.
 
 The full audit — what was found, how each fix was verified, and what's still open — is in
 [`docs/HISTORY.md`](docs/HISTORY.md), section 27.
@@ -208,7 +214,7 @@ with `docker compose ps`.)
 Only because the project's first client was French — not a technical constraint. The LLM's own
 prompts (`agents/*.py`) are written in French, which is what makes the model draft its executive
 summary in French too; the deterministic fallback strings and the dashboard's static template
-text are separate plain strings that would need translating alongside them. Three places to
+text are separate plain strings that would need translating alongside them. Four places to
 touch in total, listed exactly in [What's validated, and what's left to do](#whats-validated-and-whats-left-to-do).
 </details>
 
@@ -234,8 +240,9 @@ pytest
 
 The unit tests (`tests/`) primarily cover the deterministic core (`core/state.py`) and the
 orchestrator's anti-loop guardrails; they require neither Ollama nor the external tool binaries.
-Every environment variable is documented in `.env.example` and `CLAUDE.md`, section 9 — a single
-source of truth per variable, read once in `core/config.py`.
+The main environment variables are documented in `.env.example` and `CLAUDE.md`, section 9. A few
+more are documented only in `core/config.py`, including `MAX_CONCURRENT_MISSIONS`: one mission runs
+at a time by default, to protect the machine's RAM.
 </details>
 
 ## What's validated, and what's left to do
@@ -262,13 +269,14 @@ delete, and mission errors surfaced in full instead of a bare count.
    `authenticity`) directly from the already-parsed HTML is enough for the first submission;
    beyond that, a token generally has a short lifetime and should be re-scraped before each new
    attempt rather than reused.
-2. **Audit dependencies (`requirements.txt`) against known CVEs** (e.g. `pip-audit`) — never done,
-   for lack of network access from the environment this project was built in.
+2. **Keep checking dependencies (`requirements.txt`) against known CVEs.** Vulnerable packages were
+   updated in December 2026, but the check (e.g. `osv-scanner` or `pip-audit`) is run by hand: it
+   isn't part of the CI workflow yet.
 3. **Prove generality across multiple targets.** Everything validated so far has been against a
    single lab target (DVWA), repeatedly. The two explicit MVP non-goals (`PROJECT.md`) —
    generality across multiple targets and measured evasion against a real EDR/XDR — remain
    unproven.
-4. **Change the report/dashboard language, if needed.** Two places to touch, and both need to
+4. **Change the report/dashboard language, if needed.** Four places to touch, and they need to
    change together for a consistent result:
    - The LLM system/user prompts in each agent (`agents/recon_agent.py`, `enum_agent.py`,
      `exploit_agent.py`, `postexploit_agent.py`, `report_agent.py`) — these tell the model what
@@ -282,9 +290,9 @@ delete, and mission errors surfaced in full instead of a bare count.
      the LLM at all, they're static template text.
    - Two hardcoded strings in the deterministic core itself: `core/state.py::consolidate_denied_paths`
      (the consolidated 401/403 finding's title/description/remediation) and the automatic
-     "severity capped" note in `Finding.__post_init__`. Everything else in `core/state.py`, the
-     orchestrator, and every tool wrapper is language-agnostic — they only ever pass structured
-     data (severities, booleans, URLs) around.
+     "severity capped" note in `Finding.__post_init__`.
+   - The error messages in `api/` (e.g. "Mission introuvable") and in `tools/base.py`. The rest of
+     the code mostly passes structured data (severities, booleans, URLs) around.
 5. **Instrument phase-level timing/metrics** (duration, tool-call count, LLM-call count per
    phase). Time saved versus a manual audit has never been measured (`docs/HISTORY.md`, section
    5) — this closes that gap without touching the deterministic core (pure observability; no
@@ -300,9 +308,8 @@ delete, and mission errors surfaced in full instead of a bare count.
    `Lead`, see section 23), there's no generalizable nmap-side marker distinguishing a plain
    directory listing from a real finding, so fixing it means hardcoding one script ID, deliberately
    not done without first reviewing nmap's vuln-category script list as a whole.
-8. **`log_error` is only called from `recon_agent.py` and `report_agent.py`.** Whether
-   `enum`/`exploit`/`postexploit` genuinely never fail or just don't report it yet is unverified
-   (`docs/HISTORY.md`, section 23).
+8. **`postexploit_agent.py` never reports an error.** The four other agents do. Whether it genuinely
+   never fails or just doesn't report it yet is unverified (`docs/HISTORY.md`, section 23).
 
 Every fix already applied (and its exact root cause) is documented chronologically in
 `docs/HISTORY.md` — read it before questioning a `CLAUDE.md` rule that might seem arbitrary out

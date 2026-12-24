@@ -8,8 +8,10 @@ deterministic fallback if the LLM replies with nothing usable.
 """
 from __future__ import annotations
 
+import asyncio
 import os
 from datetime import datetime, timezone
+from typing import Optional
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
@@ -58,53 +60,69 @@ class ReportAgent(BaseAgent):
         executive_summary = llm_summary.get("executive_summary") or self._fallback_executive_summary(
             state, overall_risk
         )
-        key_risks = llm_summary.get("key_risks") or [
+        key_risks = [str(r) for r in self._as_list(llm_summary.get("key_risks"))] or [
             f.title for f in state.findings if f.severity in (Severity.CRITICAL, Severity.HIGH)
         ][:5]
-        immediate_actions = llm_summary.get("immediate_actions") or self._fallback_immediate_actions(state.findings)
+        immediate_actions = [
+            str(a) for a in self._as_list(llm_summary.get("immediate_actions"))
+        ] or self._fallback_immediate_actions(state.findings)
 
         created_at = datetime.fromisoformat(state.created_at)
         updated_at = datetime.fromisoformat(state.updated_at)
         duration_seconds = max(0.0, (updated_at - created_at).total_seconds())
         duration = f"{int(duration_seconds // 60)}m {int(duration_seconds % 60)}s"
 
-        os.makedirs(settings.reports_dir, exist_ok=True)
-        template = self._env.get_template("report.html")
-        html_content = template.render(
-            mission=state,
-            overall_risk=overall_risk.name,
-            findings_by_severity=findings_by_severity,
-            executive_summary=executive_summary,
-            key_risks=key_risks,
-            immediate_actions=immediate_actions,
-            created_at_display=created_at.strftime("%d/%m/%Y %H:%M UTC"),
-            duration=duration,
-            generated_at=datetime.now(timezone.utc).strftime("%d/%m/%Y %H:%M UTC"),
+        context = {
+            "mission": state,
+            "overall_risk": overall_risk.name,
+            "findings_by_severity": findings_by_severity,
+            "executive_summary": executive_summary,
+            "key_risks": key_risks,
+            "immediate_actions": immediate_actions,
+            "created_at_display": created_at.strftime("%d/%m/%Y %H:%M UTC"),
+            "duration": duration,
+            "generated_at": datetime.now(timezone.utc).strftime("%d/%m/%Y %H:%M UTC"),
+        }
+        # Template rendering, the HTML write and (above all) WeasyPrint's
+        # PDF layout are synchronous and can take noticeable time on a large
+        # report. Run them in a worker thread so the event loop keeps
+        # serving the dashboard, other requests and an abort during
+        # generation (audit perf 3).
+        report_path, pdf_error = await asyncio.to_thread(
+            self._render_report, context, settings.reports_dir, state.mission_id
         )
-
-        html_path = os.path.join(settings.reports_dir, f"{state.mission_id}.html")
-        pdf_path = os.path.join(settings.reports_dir, f"{state.mission_id}.pdf")
-        with open(html_path, "w", encoding="utf-8") as fh:
-            fh.write(html_content)
-
-        try:
-            # Deferred import: WeasyPrint requires native libraries
-            # (Pango/Cairo/GObject) present in the Docker image but not
-            # necessarily on every development machine. A failure here
-            # must never block building the orchestration graph nor
-            # degrade the rest of the mission: the HTML report is enough.
-            from weasyprint import HTML
-
-            HTML(string=html_content, base_url=settings.reports_dir).write_pdf(pdf_path)
-            state.report_path = pdf_path
-        except Exception as exc:  # noqa: BLE001 - the HTML report stays available even if the PDF fails
-            self.log_error(state, f"Echec generation PDF: {exc}")
-            state.report_path = html_path
+        if pdf_error:
+            self.log_error(state, f"Echec generation PDF: {pdf_error}")
+        state.report_path = report_path
 
         state.completed_phases.append(self.name)
         state.attack_chain.append({"phase": self.name, "summary": "Rapport genere."})
         state.status = "completed"
         return state
+
+    def _render_report(self, context: dict, reports_dir: str, mission_id: str) -> tuple[str, Optional[str]]:
+        """Synchronous render + write + PDF, run in a worker thread.
+
+        Returns (report_path, pdf_error_or_None). Mutating state and
+        logging the error stay on the caller's side (the event loop).
+        """
+        os.makedirs(reports_dir, exist_ok=True)
+        html_content = self._env.get_template("report.html").render(**context)
+        html_path = os.path.join(reports_dir, f"{mission_id}.html")
+        pdf_path = os.path.join(reports_dir, f"{mission_id}.pdf")
+        with open(html_path, "w", encoding="utf-8") as fh:
+            fh.write(html_content)
+        try:
+            # Deferred import: WeasyPrint requires native libraries
+            # (Pango/Cairo/GObject) present in the Docker image but not
+            # necessarily on every development machine. A failure here
+            # must never block the mission: the HTML report is enough.
+            from weasyprint import HTML
+
+            HTML(string=html_content, base_url=reports_dir).write_pdf(pdf_path)
+            return pdf_path, None
+        except Exception as exc:  # noqa: BLE001 - the HTML report stays available even if the PDF fails
+            return html_path, str(exc)
 
     @staticmethod
     def _group_by_severity(findings: list[Finding]) -> dict[str, list[Finding]]:

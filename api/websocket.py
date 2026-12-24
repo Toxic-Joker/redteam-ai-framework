@@ -38,8 +38,14 @@ async def missions_ws(websocket: WebSocket) -> None:
 
 
 async def broadcast(event: dict[str, Any]) -> None:
+    # Iterate a snapshot, not the live set: send_json awaits, and a
+    # dashboard tab connecting or disconnecting during that await mutates
+    # _connections mid-iteration, which raises "Set changed size during
+    # iteration". That exception escaped broadcast() into the mission's
+    # progress callback and could mark a running mission failed or skip its
+    # task cleanup (audit finding 9).
     stale = []
-    for ws in _connections:
+    for ws in list(_connections):
         try:
             await ws.send_json(event)
         except Exception:  # noqa: BLE001 - a dead connection must not interrupt the broadcast
