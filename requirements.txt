@@ -4,8 +4,8 @@ fastapi==0.168.4
 # fastapi accepts older, vulnerable starlette versions, so its floor is set here.
 starlette>=1.3.1
 uvicorn[standard]==0.30.6
-langgraph==0.2.34
-langchain-ollama==0.2.0
+langgraph==1.3.6
+langchain-ollama==1.2.0
 pydantic==2.9.2
 pydantic-settings==2.5.2
 # [asyncio] extra, not bare sqlalchemy: we use create_async_engine
@@ -23,6 +23,6 @@ python-nmap==0.7.1
 dnspython==2.9.2
 httpx==0.27.2
 beautifulsoup4==4.12.3
-websockets==13.1
+websockets==15.0.1
 loguru==0.7.2
 python-multipart==0.0.37
