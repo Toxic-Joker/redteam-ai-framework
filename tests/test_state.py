@@ -332,7 +332,7 @@ def test_is_target_in_allowed_ranges_fails_closed_on_unresolvable_hostname(monke
 
 
 def test_is_safe_target_argument_accepts_ordinary_hosts():
-    assert is_safe_target_argument("gta-it.com") is True
+    assert is_safe_target_argument("example.com") is True
     assert is_safe_target_argument("192.168.1.33") is True
     assert is_safe_target_argument("http://10.0.0.1:8080") is True
 

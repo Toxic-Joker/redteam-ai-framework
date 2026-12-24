@@ -1122,14 +1122,13 @@ output the agent discarded," and "`format=json` broke this call shape."
 operator's own deployment (Ollama + Docker), not available from this
 environment:** confirm `http-slowloris-check` on port 8080 now lands in
 "Pistes à vérifier" instead of MEDIUM (MEDIUM should drop from 7 to 6 on
-the same `gta-it.com` scan), and compare mission duration against a DVWA
+the same external-site scan), and compare mission duration against a DVWA
 baseline to separate target-side WAF latency from a possible regression
 introduced by `format="json"` (incident 21) or this incident's own fix.
 
-## 26. Three overclaims in one live-run analysis, and why gta-it.com is the wrong test bed for this fix (2026-10-04)
+## 26. Three overclaims in one live-run analysis, and why a live external site is the wrong test bed for this fix (2026-10-04)
 
-A third live run against `gta-it.com` (mission `TEST-LAB-GTA`, 27m52s,
-MEDIUM dropped from 7 to 6) was read as supporting evidence for several
+A third live run against the same live external site (27m52s, MEDIUM dropped from 7 to 6) was read as supporting evidence for several
 things it didn't actually establish. Caught on review, each verified
 before correcting:
 
@@ -1141,7 +1140,7 @@ before correcting:
   port across every phase. Fewer open ports is less work, not faster
   responses to the same work - a mechanical explanation for most or all
   of the duration drop that doesn't require any target-latency or
-  `format=json` hypothesis at all. The three `gta-it.com` runs differ in
+  `format=json` hypothesis at all. The three runs against it differ in
   port count every time (Cloudflare edge rotation), which is exactly the
   variable that would need to be held fixed to isolate `format=json`'s
   effect. The conclusion drawn ("points toward target-side latency, not
@@ -1166,7 +1165,7 @@ before correcting:
   shape (a timeout, an NSE init failure, a script killed by a signal)
   that wouldn't contain that literal phrase.
 
-**Why `gta-it.com` can't close this on its own.** It's a live,
+**Why that site can't close this on its own.** It's a live,
 Cloudflare-fronted, rate-limited external target whose open port set and
 which NSE scripts actually fire both vary between runs. Three incidents
 (22, 23, 25) have all been nmap-vuln classification fixes, and the live
@@ -1177,7 +1176,7 @@ triggers `http-slowloris-check`'s heuristic `State: LIKELY VULNERABLE`
 reliably on a default Apache config with no slowloris mitigation - worth
 trying there directly (even a bare `nmap --script=vuln` against it,
 outside the framework, to see which scripts produce a `State:` line at
-all) instead of spending another `gta-it.com` run hoping the right
+all) instead of spending another run against it hoping the right
 script fires.
 
 **On the `log_error`/logging check from incident 25:** the new WARNING

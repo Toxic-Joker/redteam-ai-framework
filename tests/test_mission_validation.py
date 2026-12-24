@@ -22,9 +22,9 @@ def test_mission_create_request_rejects_target_host_starting_with_dash():
 
 def test_mission_create_request_accepts_ordinary_target_host():
     req = MissionCreateRequest(
-        mission_name="t", operator="op", target_host="gta-it.com", authorization_ref="AUTH-1"
+        mission_name="t", operator="op", target_host="example.com", authorization_ref="AUTH-1"
     )
-    assert req.target_host == "gta-it.com"
+    assert req.target_host == "example.com"
 
 
 @pytest.mark.asyncio
